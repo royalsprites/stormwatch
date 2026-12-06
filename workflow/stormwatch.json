@@ -1,0 +1,521 @@
+{
+  "name": "StormWatch",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "\nconst SECRET = '73287f4243d9a9a54763bcdfed233956054093045d0e7308';\nconst body = $input.first().json.body || {};\nif (body.secret !== SECRET) throw new Error('Bad secret');\nconst lat = Number(body.lat), lon = Number(body.lon);\nif (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Invalid coordinates');\nconst sd = $getWorkflowStaticData('global');\nsd.location = { lat, lon, time: Date.now() };\nreturn [{ json: { ok: true, lat, lon } }];\n"
+      },
+      "name": "Save Location",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        320
+      ],
+      "id": "8718aa30-c7fc-4b90-97e5-8ca20a88a5c0"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "name": "Every 3 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        624
+      ],
+      "id": "30d95ae7-c1ff-4b5b-9cd1-72e6d751a160"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "email",
+              "value": "aaasenoron@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "rainThreshold",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "3",
+              "name": "gustThreshold",
+              "value": 39,
+              "type": "number"
+            },
+            {
+              "id": "4",
+              "name": "typhoonRadiusKm",
+              "value": 250,
+              "type": "number"
+            },
+            {
+              "id": "5",
+              "name": "cooldownHours",
+              "value": 12,
+              "type": "number"
+            },
+            {
+              "id": "6",
+              "name": "model",
+              "value": "llama-3.1-8b-instant",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        624
+      ],
+      "id": "12b858b2-5158-4c62-af9e-21f816335627"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst s = $('Settings').first().json;\nif (!sd.location) throw new Error('No location received yet. Send a POST to the webhook first.');\nconst ageHours = (Date.now() - sd.location.time) / 3600000;\nreturn [{ json: {\n  lat: sd.location.lat, lon: sd.location.lon,\n  ageHours: Math.round(ageHours * 10) / 10, stale: ageHours > 6,\n  rainThreshold: Number(s.rainThreshold), gustThreshold: Number(s.gustThreshold),\n  typhoonRadiusKm: Number(s.typhoonRadiusKm), cooldownHours: Number(s.cooldownHours),\n  email: s.email, model: s.model\n} }];\n"
+      },
+      "name": "Get Location",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        624
+      ],
+      "id": "c1bf3f9c-a783-406c-b159-d8aa2838e50b"
+    },
+    {
+      "parameters": {
+        "url": "https://nominatim.openstreetmap.org/reverse",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "lat",
+              "value": "={{ $json.lat }}"
+            },
+            {
+              "name": "lon",
+              "value": "={{ $json.lon }}"
+            },
+            {
+              "name": "format",
+              "value": "jsonv2"
+            },
+            {
+              "name": "zoom",
+              "value": "10"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "StormWatch/1.0"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Reverse Geocode",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        624
+      ],
+      "id": "2ca73fcc-d4dc-422c-af64-120fe997707e",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $('Get Location').first().json.lat }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $('Get Location').first().json.lon }}"
+            },
+            {
+              "name": "hourly",
+              "value": "precipitation_probability,precipitation,wind_gusts_10m"
+            },
+            {
+              "name": "forecast_hours",
+              "value": "12"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Get Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        624
+      ],
+      "id": "87f9c3c3-dcf0-488a-a1c8-ea38f22dc184",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "eventlist",
+              "value": "TC"
+            },
+            {
+              "name": "fromdate",
+              "value": "={{ $now.minus({days:3}).toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "name": "todate",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Get Cyclones",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        624
+      ],
+      "id": "f1e211bb-d5a3-4565-98af-70005e22d108",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst loc = $('Get Location').first().json;\nconst geo = $('Reverse Geocode').first().json || {};\nconst fc = $('Get Forecast').first().json || {};\nconst cy = $('Get Cyclones').first().json || {};\nconst a = geo.address || {};\nconst place = a.city || a.town || a.municipality || a.village || a.county || a.state\n  || (loc.lat.toFixed(2) + ', ' + loc.lon.toFixed(2));\n\nconst h = fc.hourly || {};\nconst max = (arr) => {\n  const v = (arr || []).filter(x => typeof x === 'number');\n  return v.length ? Math.max(...v) : 0;\n};\nconst rainPct = max(h.precipitation_probability);\nconst rainMm = max(h.precipitation);\nconst gust = max(h.wind_gusts_10m);\n\nconst toRad = d => d * Math.PI / 180;\nconst km = (la1, lo1, la2, lo2) => {\n  const dLa = toRad(la2 - la1), dLo = toRad(lo2 - lo1);\n  const x = Math.sin(dLa / 2) ** 2 + Math.cos(toRad(la1)) * Math.cos(toRad(la2)) * Math.sin(dLo / 2) ** 2;\n  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));\n};\nlet cycloneKm = null, cycloneName = null;\nfor (const f of (cy.features || [])) {\n  const p = f.properties || {}, g = f.geometry || {};\n  if (String(p.iscurrent) !== 'true' || g.type !== 'Point') continue;\n  const d = km(loc.lat, loc.lon, g.coordinates[1], g.coordinates[0]);\n  if (cycloneKm === null || d < cycloneKm) { cycloneKm = Math.round(d); cycloneName = p.name || 'Tropical cyclone'; }\n}\n\nlet level = 0;\nconst reasons = [];\nconst bump = (n, t) => { level = Math.max(level, n); reasons.push(t); };\nif (rainPct >= loc.rainThreshold) bump(1, rainPct + '% chance of rain');\nif (rainMm >= 7.5 || gust >= loc.gustThreshold) bump(2, 'heavy rain or strong gusts');\nif (rainMm >= 15 || gust >= 62) bump(3, 'very heavy rain or damaging gusts');\nif (rainMm >= 30 || gust >= 89) bump(4, 'extreme rain or typhoon-force gusts');\nif (cycloneKm !== null && cycloneKm <= 500) bump(3, 'typhoon within 500 km');\nif (cycloneKm !== null && cycloneKm <= loc.typhoonRadiusKm) bump(4, 'typhoon inside alert radius');\n\nconst names = ['None', 'Advisory', 'Warning', 'Severe', 'Critical'];\nconst sd = $getWorkflowStaticData('global');\nconst last = sd.lastAlert;\nconst placeKey = loc.lat.toFixed(1) + ',' + loc.lon.toFixed(1);\nlet shouldAlert = false;\nif (level === 0) {\n  delete sd.lastAlert;           // conditions cleared, reset\n} else {\n  const ageH = last ? (Date.now() - last.time) / 3600000 : Infinity;\n  shouldAlert = !last || last.place !== placeKey || level > last.level || ageH >= loc.cooldownHours;\n}\n\nconst facts = {\n  place, level, levelName: names[level], rainChancePct: rainPct, maxRainMmPerHr: rainMm,\n  maxGustKph: gust, nearestCycloneKm: cycloneKm, cycloneName,\n  window: 'next 12 hours', reasons,\n  staleLocation: loc.stale, locationAgeHours: loc.ageHours\n};\nconst system = 'You write short weather alert emails for people in the Philippines. Use only the facts provided. Never invent numbers or forecasts. Keep the body under 110 words. End with one safety tip and point to pagasa.dost.gov.ph for official updates. If staleLocation is true, say the location is from ' + loc.ageHours + ' hours ago. Reply as JSON with keys \"subject\" and \"body\".';\nconst groqBody = {\n  model: loc.model, max_tokens: 300, temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(facts) }]\n};\nreturn [{ json: { shouldAlert, level, levelName: names[level], place, placeKey, facts, groqBody, email: loc.email } }];\n"
+      },
+      "name": "Classify Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        624
+      ],
+      "id": "42c91a41-17f6-4f24-8a0f-75e0a8de1f39"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.shouldAlert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Needs Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        624
+      ],
+      "id": "4466e790-4fa8-43d6-8b21-0466a7d53883"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.groqBody) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Write Alert (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        608
+      ],
+      "id": "ed9152c8-78cc-4279-bc8a-a77b2986072b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0u75S7ik2lQHkfUa",
+          "name": "Groq API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst c = $('Classify Risk').first().json;\nconst f = c.facts;\nlet subject, body;\ntry {\n  const p = JSON.parse($json.choices[0].message.content);\n  subject = p.subject; body = p.body;\n} catch (e) { /* use template below */ }\nconst usedFallback = !subject || !body;\nif (usedFallback) {\n  subject = c.levelName.toUpperCase() + ' weather alert for ' + c.place;\n  body = 'Conditions in ' + c.place + ' are expected to reach risk level ' + c.level + ' (' + c.levelName + ') within the next 12 hours. Stay safe and check pagasa.dost.gov.ph for official updates.';\n}\nconst esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst colors = { 1: '#2563eb', 2: '#d97706', 3: '#ea580c', 4: '#dc2626' };\nconst col = colors[c.level] || '#2563eb';\nconst cyc = f.nearestCycloneKm !== null ? f.nearestCycloneKm + ' km' : 'None';\nconst cycSub = f.nearestCycloneKm !== null ? esc(f.cycloneName) : 'No active cyclone';\n\nconst stat = (label, value, sub) =>\n  '<td width=\"50%\" style=\"padding:6px;vertical-align:top\">' +\n  '<div style=\"background:#f3f4f6;border-radius:10px;padding:14px;text-align:center\">' +\n  '<div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.6px\">' + label + '</div>' +\n  '<div style=\"font-size:24px;font-weight:700;color:#111827;margin-top:4px\">' + value + '</div>' +\n  '<div style=\"font-size:12px;color:#6b7280;margin-top:2px\">' + sub + '</div></div></td>';\n\nconst stale = f.staleLocation\n  ? '<div style=\"background:#fef3c7;color:#92400e;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px\">Your location was last updated ' + f.locationAgeHours + ' hours ago.</div>'\n  : '';\n\nconst html =\n'<div style=\"background:#eef2f7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif\">' +\n'<table role=\"presentation\" align=\"center\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden\">' +\n'<tr><td style=\"background:' + col + ';padding:24px;color:#ffffff\">' +\n  '<div style=\"font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.9\">StormWatch</div>' +\n  '<div style=\"font-size:26px;font-weight:700;margin-top:6px\">' + esc(c.levelName) + ' alert</div>' +\n  '<div style=\"font-size:15px;margin-top:4px;opacity:.95\">' + esc(c.place) + ' &bull; next 12 hours</div>' +\n  '<div style=\"display:inline-block;margin-top:14px;background:rgba(255,255,255,.2);border-radius:20px;padding:5px 14px;font-size:13px;font-weight:700\">Risk Level ' + c.level + ' of 4</div>' +\n'</td></tr>' +\n'<tr><td style=\"padding:22px 18px 8px\">' + stale +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">' +\n    '<tr>' + stat('Rain chance', f.rainChancePct + '%', 'peak in 12 hrs') + stat('Heaviest rain', f.maxRainMmPerHr + ' mm/hr', 'peak rate') + '</tr>' +\n    '<tr>' + stat('Max gusts', f.maxGustKph + ' kph', 'peak wind') + stat('Nearest cyclone', cyc, cycSub) + '</tr>' +\n  '</table></td></tr>' +\n'<tr><td style=\"padding:12px 24px 8px;font-size:15px;line-height:1.6;color:#1f2937\">' + esc(body).replace(/\\n/g, '<br>') + '</td></tr>' +\n'<tr><td align=\"center\" style=\"padding:16px 24px 26px\">' +\n  '<a href=\"https://www.pagasa.dost.gov.ph\" style=\"display:inline-block;background:' + col + ';color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 26px;border-radius:8px\">View official PAGASA updates</a></td></tr>' +\n'<tr><td style=\"background:#f9fafb;padding:14px 24px;font-size:11px;color:#9ca3af;text-align:center\">' +\n  'Automated alert from StormWatch. This is a helper, not a replacement for official bulletins.</td></tr>' +\n'</table></div>';\n\nconst text = c.levelName.toUpperCase() + ' (level ' + c.level + ') for ' + c.place + '\\n\\n' + body +\n  '\\n\\nRain chance: ' + f.rainChancePct + '%\\nHeaviest rain: ' + f.maxRainMmPerHr + ' mm/hr\\nMax gusts: ' + f.maxGustKph + ' kph\\nNearest cyclone: ' + cyc;\nreturn [{ json: { subject: (c.isTest ? '[TEST] ' : '') + subject, text, html, to: c.email, usedFallback } }];\n"
+      },
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        608
+      ],
+      "id": "8ce2046e-ea73-4725-988b-cfa24e55a232"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.to }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2560,
+        608
+      ],
+      "id": "c769ea1c-7f80-497f-8d10-aa09f3bcd4b6",
+      "webhookId": "d8d89f2b-e7f1-4d34-a900-5d26c5de9b82",
+      "credentials": {
+        "smtp": {
+          "id": "YhMfL5houE1aY6nM",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst c = $('Classify Risk').first().json;\nconst sd = $getWorkflowStaticData('global');\nsd.lastAlert = { level: c.level, time: Date.now(), place: c.placeKey };\nreturn [{ json: { saved: true, level: c.level } }];\n"
+      },
+      "name": "Save Alert State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        608
+      ],
+      "id": "78169c50-dab0-47bd-ac87-ae48953ac19d"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stormwatch-location",
+        "options": {}
+      },
+      "name": "Receive Location",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        320
+      ],
+      "webhookId": "6ebe4e09-14a3-448e-9627-640eeb7e842d",
+      "id": "2385d302-8c0d-4190-89e5-949ab4425727"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 3 Hours": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Location": {
+      "main": [
+        [
+          {
+            "node": "Reverse Geocode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reverse Geocode": {
+      "main": [
+        [
+          {
+            "node": "Get Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Forecast": {
+      "main": [
+        [
+          {
+            "node": "Get Cyclones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Cyclones": {
+      "main": [
+        [
+          {
+            "node": "Classify Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Risk": {
+      "main": [
+        [
+          {
+            "node": "Needs Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Alert?": {
+      "main": [
+        [
+          {
+            "node": "Write Alert (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Alert (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Save Alert State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Location": {
+      "main": [
+        [
+          {
+            "node": "Save Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5346b4ca-8611-4d27-b09e-b79021ed4261",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "efc5e4b811bd87136d0185522b643195bf1b1c94283389ff4f7bf8c9395c10c7"
+  },
+  "nodeGroups": [],
+  "id": "2dTPsZYuftuo3kSj",
+  "tags": []
+}
