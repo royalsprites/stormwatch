@@ -1,0 +1,9 @@
+[
+    {
+        "hourly":{
+            "precipitation_probability":[80,90,95],
+            "precipitation":[5,16,12],
+            "wind_gusts_10m":[30,50,65]
+        }
+    }
+]
