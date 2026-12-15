@@ -291,12 +291,6 @@
         608
       ],
       "id": "ed9152c8-78cc-4279-bc8a-a77b2986072b",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "0u75S7ik2lQHkfUa",
-          "name": "Groq API"
-        }
-      },
       "onError": "continueRegularOutput"
     },
     {
@@ -331,14 +325,7 @@
         2560,
         608
       ],
-      "id": "c769ea1c-7f80-497f-8d10-aa09f3bcd4b6",
-      "webhookId": "YOUR_WEBHOOK_ID",
-      "credentials": {
-        "smtp": {
-          "id": "YhMfL5houE1aY6nM",
-          "name": "SMTP account"
-        }
-      }
+      "id": "c769ea1c-7f80-497f-8d10-aa09f3bcd4b6"
     },
     {
       "parameters": {
@@ -366,7 +353,6 @@
         160,
         320
       ],
-      "webhookId": "YOUR_WEBHOOK_ID",
       "id": "2385d302-8c0d-4190-89e5-949ab4425727"
     }
   ],
