@@ -3,10 +3,10 @@
   "nodes": [
     {
       "parameters": {
-        "jsCode": "\nconst SECRET = '73287f4243d9a9a54763bcdfed233956054093045d0e7308';\nconst body = $input.first().json.body || {};\nif (body.secret !== SECRET) throw new Error('Bad secret');\nconst lat = Number(body.lat), lon = Number(body.lon);\nif (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Invalid coordinates');\nconst sd = $getWorkflowStaticData('global');\nsd.location = { lat, lon, time: Date.now() };\nreturn [{ json: { ok: true, lat, lon } }];\n"
+        "jsCode": "\nconst SECRET = 'YOUR_WEBHOOK_SECRET'; \nconst body = $input.first().json.body || {}; \nif (body.secret !== SECRET) throw new Error('Bad secret');\nconst lat = Number(body.lat), lon = Number(body.lon);\nif (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Invalid coordinates');\nconst sd = $getWorkflowStaticData('global');\nsd.location = { lat, lon, time: Date.now() };\nreturn [{ json: { ok: true, lat, lon } }];\n"
       },
       "name": "Save Location",
-      "type": "n8n-nodes-base.code",
+      "type": "n8n-nodes-base.code", 
       "typeVersion": 2,
       "position": [
         400,
@@ -41,7 +41,7 @@
             {
               "id": "1",
               "name": "email",
-              "value": "aaasenoron@gmail.com",
+              "value": "you@example.com",   
               "type": "string"
             },
             {
@@ -332,7 +332,7 @@
         608
       ],
       "id": "c769ea1c-7f80-497f-8d10-aa09f3bcd4b6",
-      "webhookId": "d8d89f2b-e7f1-4d34-a900-5d26c5de9b82",
+      "webhookId": "YOUR_WEBHOOK_ID",
       "credentials": {
         "smtp": {
           "id": "YhMfL5houE1aY6nM",
@@ -366,7 +366,7 @@
         160,
         320
       ],
-      "webhookId": "6ebe4e09-14a3-448e-9627-640eeb7e842d",
+      "webhookId": "YOUR_WEBHOOK_ID",
       "id": "2385d302-8c0d-4190-89e5-949ab4425727"
     }
   ],
@@ -512,8 +512,7 @@
   },
   "versionId": "5346b4ca-8611-4d27-b09e-b79021ed4261",
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "efc5e4b811bd87136d0185522b643195bf1b1c94283389ff4f7bf8c9395c10c7"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
   "id": "2dTPsZYuftuo3kSj",
