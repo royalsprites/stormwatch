@@ -35,12 +35,12 @@ n8n Cloud, Open-Meteo, GDACS, Nominatim (OpenStreetMap), Groq API, Gmail SMTP, a
 3. Create the credentials:
    - **Groq API Key:** Header Auth, Name `Authorization`, Value `Bearer YOUR_GROQ_KEY`.
    - **Gmail SMTP:** host `smtp.gmail.com`, port 465, SSL/TLS on, your Gmail address, and a Google app password (2-Step Verification must be on).
-4. Select those credentials in the **Write Alert (Groq)** and **Send Email** nodes.
-5. In the **Settings** node, enter your email and thresholds.
-6. In the **Save Location** node, replace `CHANGE_ME_TO_A_LONG_RANDOM_STRING` with your own secret.
+4. Select your own credentials in the **Write Alert (Groq)** and **Send Email** nodes. The exported file contains no credentials, so n8n will show them as missing until you do this.
+5. In the **Settings** node, replace `you@example.com` with the address that should receive alerts, and adjust the thresholds if you like.
+6. In the **Save Location** node, replace `YOUR_WEBHOOK_SECRET` with your own random string (for example, run `openssl rand -hex 24`). Use the same value as `secret` in your phone's POST.
 7. In **Send Email**, set Email Format to HTML and Text, and turn off Append n8n Attribution.
 8. Publish the workflow. The webhook and schedule only run while it is active.
-9. Copy the **Production URL** from the **Receive Location** node.
+9. Copy the **Production URL** from the **Receive Location** node. If you changed the webhook `path`, use the URL n8n shows you, not the default.
 10. Set up your phone to send a POST every 30 to 60 minutes:
     - **Android:** MacroDroid or Tasker, HTTP POST to the Production URL.
     - **iPhone:** Shortcuts personal automation with Get Current Location, then Get Contents of URL (POST).
@@ -87,8 +87,9 @@ stormwatch/
 
 - Treat your location data as sensitive. Never share your webhook URL or its secret.
 - Keep API keys and app passwords in n8n credentials only, never inside nodes.
-- Before pushing an export to GitHub, replace your secret and email with placeholders and remove any `staticData` and `pinData`.
-- Rotate your Groq key and Gmail app password periodically.
+- The exported workflow uses placeholders (`YOUR_WEBHOOK_SECRET`, `you@example.com`). Replace them in your own n8n instance only, never in the file you commit.
+- Before pushing a new export to GitHub, replace your secret and email with the placeholders again and remove `staticData`, `pinData`, credential blocks, and `instanceId`.
+- Rotate your Groq key, Gmail app password, and webhook secret periodically.
 
 ## Documentation
 
